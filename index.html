@@ -17,11 +17,17 @@
   html,body{margin:0;background:var(--bg);color:var(--ink);
     font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
   body.ingreso{--acc:var(--ingreso)}
+  body.reportes{--acc:#2d4a6b}
+  .rep-ok{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .rep-ok button{border:1px solid var(--acc);background:#fff;color:var(--acc);border-radius:12px;padding:14px;font-size:15px;font-weight:700}
+  .rep-name{font-size:14px;color:var(--mute);margin-top:14px;word-break:break-word}
+  .quick{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}
+  .quick button{border:0;background:none;color:var(--acc);font-size:14px;padding:4px 0;margin-right:10px;font-weight:600}
   .wrap{max-width:480px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
   header{display:flex;justify-content:space-between;align-items:baseline;margin:4px 2px 12px}
   header h1{font-size:20px;margin:0;letter-spacing:-.01em}
   header span{color:var(--mute);font-size:13px}
-  .seg{display:grid;grid-template-columns:1fr 1fr;background:#e7e3db;border-radius:14px;padding:4px;margin-bottom:14px}
+  .seg{display:grid;grid-template-columns:1fr 1fr 1fr;background:#e7e3db;border-radius:14px;padding:4px;margin-bottom:14px}
   .seg button{border:0;background:transparent;padding:11px;border-radius:10px;font-weight:600;font-size:15px;color:var(--mute)}
   .seg button.on{background:var(--card);color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.08)}
   .card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
@@ -77,6 +83,7 @@
   <div class="seg">
     <button id="tG" class="on" onclick="modo('gasto')">Gasto</button>
     <button id="tI" onclick="modo('ingreso')">Ingreso</button>
+    <button id="tR" onclick="modo('reportes')">Reportes</button>
   </div>
 
   <div id="cargando" class="loading">Cargando listas…</div>
@@ -119,7 +126,22 @@
     <button class="go" id="iGo">Guardar ingreso</button>
   </form>
 
-  <h2><span id="ultTit">Últimos gastos</span><button type="button" onclick="refrescar()">Actualizar</button></h2>
+  <!-- ===== REPORTES ===== -->
+  <form id="fR" class="card hide" onsubmit="generarPdf(event)">
+    <label>Mes</label>
+    <input id="rMes" type="month">
+    <label>Qué incluir</label>
+    <div id="rHojas" class="chips"></div>
+    <div class="quick"><button type="button" onclick="presetHojas('resumen')">Solo resumen</button><button type="button" onclick="presetHojas('todo')">Todo</button></div>
+    <div class="hint">El PDF sale con el mes elegido como "mes activo". Tarda unos segundos.</div>
+    <button class="go" id="rGo">Generar PDF</button>
+    <div id="rRes" class="hide">
+      <div class="rep-name" id="rNombre"></div>
+      <div class="rep-ok"><button type="button" onclick="descargarPdf()">Descargar</button><button type="button" id="rShare" onclick="compartirPdf()">Compartir</button></div>
+    </div>
+  </form>
+
+  <h2 id="ultBox"><span id="ultTit">Últimos gastos</span><button type="button" onclick="refrescar()">Actualizar</button></h2>
   <div id="ult" class="list"><div class="empty">—</div></div>
 </div>
 <div id="toast" class="toast"></div>
@@ -208,11 +230,12 @@ $('gCats').onclick = e => { const b=e.target.closest('button'); if(b) setCat(b.d
 
 function modo(m){
   MODO = m;
-  document.body.className = m==='ingreso' ? 'ingreso' : '';
-  $('tG').classList.toggle('on', m==='gasto'); $('tI').classList.toggle('on', m==='ingreso');
+  document.body.className = m==='gasto' ? '' : m;
+  $('tG').classList.toggle('on', m==='gasto'); $('tI').classList.toggle('on', m==='ingreso'); $('tR').classList.toggle('on', m==='reportes');
   if(!L) return;
-  $('fG').classList.toggle('hide', m!=='gasto'); $('fI').classList.toggle('hide', m!=='ingreso');
-  pintarUlt();
+  $('fG').classList.toggle('hide', m!=='gasto'); $('fI').classList.toggle('hide', m!=='ingreso'); $('fR').classList.toggle('hide', m!=='reportes');
+  $('ultBox').classList.toggle('hide', m==='reportes'); $('ult').classList.toggle('hide', m==='reportes');
+  if(m!=='reportes') pintarUlt();
 };
 function setCat(c){ CAT=c; [...$('gCats').children].forEach(b=>b.classList.toggle('on', b.dataset.c===c)); }
 function medio(){ return (L && L.medios.find(m=>m.nombre===$('gMedio').value)) || {}; }
@@ -294,13 +317,71 @@ function pintarUlt(){
   $('pendBanner').textContent = q.length ? `${q.length} movimiento(s) esperando señal para mandarse a la planilla.` : '';
   const pend = q.filter(p=>p.tipo===MODO).map(p=>({fecha:p.d.fecha.slice(8,10)+'/'+p.d.fecha.slice(5,7),
     texto:(p.d.concepto||p.d.obra), sub:'Pendiente de envío', monto:p.d.monto, moneda: MODO==='ingreso' && (L?.formas.find(f=>f.nombre===p.d.forma)||{}).moneda==='USD' ? 'USD':'ARS', pend:true}));
+  if(MODO==='reportes') return;
   const arr = pend.concat(MODO==='gasto' ? ULT.gastos : ULT.ingresos);
   $('ultTit').textContent = MODO==='gasto' ? 'Últimos gastos' : 'Últimos ingresos';
   $('ult').innerHTML = arr.length ? arr.map(x=>`<div class="it${x.pend?' pend':''}"><div class="d">${esc(x.fecha)}</div>
     <div class="t"><div>${esc(x.texto)}</div><small>${esc(x.sub)}</small></div><div class="m">${esc(fmt(x.monto,x.moneda))}</div></div>`).join('')
     : '<div class="empty">Todavía no hay movimientos.</div>';
 }
-Object.assign(window, { modo, medioCambio, cuota, formaCambio, ahorro, enviar, refrescar: () => refrescar(false) });
+/* --- deslizar el dedo para cambiar de pestaña --- */
+{
+  const ORDEN = ['gasto','ingreso','reportes'];
+  let x0=null, y0=0, t0=0;
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length!==1 || e.target.closest('input[type=month],input[type=date],select')) { x0=null; return; }
+    x0=e.touches[0].clientX; y0=e.touches[0].clientY; t0=Date.now();
+  }, {passive:true});
+  document.addEventListener('touchend', e => {
+    if (x0===null || !L) return;
+    const dx=e.changedTouches[0].clientX-x0, dy=e.changedTouches[0].clientY-y0; x0=null;
+    if (Math.abs(dx)<60 || Math.abs(dx)<Math.abs(dy)*1.5 || Date.now()-t0>700) return;
+    const i=ORDEN.indexOf(MODO)+(dx<0?1:-1);
+    if (i<0 || i>=ORDEN.length) return;
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+    modo(ORDEN[i]);
+    const card=$({gasto:'fG',ingreso:'fI',reportes:'fR'}[ORDEN[i]]);
+    card.animate([{transform:`translateX(${dx<0?40:-40}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:180,easing:'ease-out'});
+  }, {passive:true});
+}
+
+/* --- reportes en PDF --- */
+const HOJAS = [['MES ACTIVO','Mes activo'],['RESUMEN MENSUAL','Resumen mensual'],['GASTOS MENSUALES','Gastos'],['INGRESOS','Ingresos'],
+  ['TARJETAS','Tarjetas'],['FIJOS','Fijos'],['AHORROS','Ahorros'],['CAMBIOS','Cambios']];
+let SEL = new Set(store.json('hojasPdf', ['MES ACTIVO','RESUMEN MENSUAL','GASTOS MENSUALES'])), PDF = null;
+$('rMes').value = hoyISO().slice(0,7);
+function pintarHojas(){ $('rHojas').innerHTML = HOJAS.map(([k,t])=>`<button type="button" data-h="${k}" class="${SEL.has(k)?'on':''}">${t}</button>`).join(''); }
+pintarHojas();
+$('rHojas').onclick = e => { const b=e.target.closest('button'); if(!b) return; const k=b.dataset.h; SEL.has(k)?SEL.delete(k):SEL.add(k); store.set('hojasPdf', JSON.stringify([...SEL])); pintarHojas(); };
+function presetHojas(p){ SEL = new Set(p==='todo' ? HOJAS.map(h=>h[0]) : ['MES ACTIVO','RESUMEN MENSUAL']); store.set('hojasPdf', JSON.stringify([...SEL])); pintarHojas(); }
+async function generarPdf(ev){
+  ev.preventDefault();
+  if(!SEL.size) return toast('Elegí al menos una hoja', true);
+  if(!$('rMes').value) return toast('Elegí el mes', true);
+  const btn=$('rGo'); btn.disabled=true; btn.textContent='Generando… (puede tardar 20 s)'; $('rRes').classList.add('hide');
+  try{
+    const hojas = HOJAS.map(h=>h[0]).filter(h=>SEL.has(h)).join(',');
+    const d = await apiGet('pdf&mes=' + $('rMes').value + '&hojas=' + encodeURIComponent(hojas));
+    const bytes = Uint8Array.from(atob(d.base64), c=>c.charCodeAt(0));
+    PDF = new File([bytes], d.nombre, {type:'application/pdf'});
+    $('rNombre').textContent = d.nombre + ' · ' + Math.round(bytes.length/1024) + ' KB';
+    $('rShare').classList.toggle('hide', !(navigator.canShare && navigator.canShare({files:[PDF]})));
+    $('rRes').classList.remove('hide');
+    toast('PDF listo ✓');
+  }catch(e){ toast('No se pudo generar: ' + e.message, true); }
+  finally{ btn.disabled=false; btn.textContent='Generar PDF'; }
+}
+function descargarPdf(){
+  if(!PDF) return;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(PDF); a.download=PDF.name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+async function compartirPdf(){
+  if(!PDF) return;
+  try{ await navigator.share({files:[PDF], title:PDF.name}); }catch(e){ if(e.name!=='AbortError') toast('No se pudo compartir', true); }
+}
+
+Object.assign(window, { generarPdf, descargarPdf, compartirPdf, presetHojas, modo, medioCambio, cuota, formaCambio, ahorro, enviar, refrescar: () => refrescar(false) });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
