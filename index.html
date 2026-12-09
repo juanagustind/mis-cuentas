@@ -184,7 +184,8 @@ async function refrescar(mostrarError){
   catch(e){ if(mostrarError) $('cargando').textContent = 'No pude conectar con la planilla: ' + e.message; else toast('Sin conexión: muestro lo último guardado', true); }
 }
 
-function init(data){
+function init(data){ try { init_(data); } catch(e){ $('cargando').classList.remove('hide'); $('cargando').textContent = 'Error al abrir: ' + e.message; } }
+function init_(data){
   const primera = !L;
   L = data; ULT = data.ultimos || ULT;
   $('cargando').classList.add('hide');
@@ -205,7 +206,7 @@ function init(data){
 }
 $('gCats').onclick = e => { const b=e.target.closest('button'); if(b) setCat(b.dataset.c); };
 
-window.modo = function(m){
+function modo(m){
   MODO = m;
   document.body.className = m==='ingreso' ? 'ingreso' : '';
   $('tG').classList.toggle('on', m==='gasto'); $('tI').classList.toggle('on', m==='ingreso');
@@ -215,27 +216,27 @@ window.modo = function(m){
 };
 function setCat(c){ CAT=c; [...$('gCats').children].forEach(b=>b.classList.toggle('on', b.dataset.c===c)); }
 function medio(){ return (L && L.medios.find(m=>m.nombre===$('gMedio').value)) || {}; }
-window.medioCambio = function(){
+function medioCambio(){
   const credito = /cr[eé]dito/i.test(medio().tipo || '');
   $('cuotasBox').style.visibility = credito ? 'visible' : 'hidden';
   if(!credito) $('gCuotas').value = 1;
   hintCuota();
 };
-window.cuota = function(d){ $('gCuotas').value = Math.max(1,(parseInt($('gCuotas').value,10)||1)+d); hintCuota(); };
+function cuota(d){ $('gCuotas').value = Math.max(1,(parseInt($('gCuotas').value,10)||1)+d); hintCuota(); };
 function hintCuota(){
   const n = parseInt($('gCuotas').value,10)||1, v = parseMonto($('gMonto').value);
   $('gHint').textContent = (n>1 && v>0) ? `${n} cuotas de ${fmt(v/n)} · el monto es el TOTAL de la compra` : '';
 }
 $('gMonto').addEventListener('input', hintCuota);
 $('gCuotas').addEventListener('input', hintCuota);
-window.formaCambio = function(){
+function formaCambio(){
   const f = (L && L.formas.find(x=>x.nombre===$('iForma').value)) || {};
   $('iSim').textContent = f.moneda==='USD' ? 'US$' : '$';
 };
-window.ahorro = function(v){ AHORRO=v; $('aSi').classList.toggle('on',v==='SI'); $('aNo').classList.toggle('on',v==='NO'); };
+function ahorro(v){ AHORRO=v; $('aSi').classList.toggle('on',v==='SI'); $('aNo').classList.toggle('on',v==='NO'); };
 
 /* --- guardar (si no hay señal, queda en cola y se manda solo después) --- */
-window.enviar = async function(ev, tipo){
+async function enviar(ev, tipo){
   ev.preventDefault();
   let d, btn;
   if(tipo==='gasto'){
@@ -299,7 +300,7 @@ function pintarUlt(){
     <div class="t"><div>${esc(x.texto)}</div><small>${esc(x.sub)}</small></div><div class="m">${esc(fmt(x.monto,x.moneda))}</div></div>`).join('')
     : '<div class="empty">Todavía no hay movimientos.</div>';
 }
-window.refrescar = () => refrescar(false);
+Object.assign(window, { modo, medioCambio, cuota, formaCambio, ahorro, enviar, refrescar: () => refrescar(false) });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
