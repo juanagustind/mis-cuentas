@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f2ee">
+<title>Mis cuentas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#f4f2ee; --card:#ffffff; --ink:#1c1b19; --mute:#77736b; --line:#e3dfd7;
+    --gasto:#c2462e; --ingreso:#2f7d4f; --acc:var(--gasto);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body.ingreso{--acc:var(--ingreso)}
+  .wrap{max-width:480px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
+  header{display:flex;justify-content:space-between;align-items:baseline;margin:4px 2px 12px}
+  header h1{font-size:20px;margin:0;letter-spacing:-.01em}
+  header span{color:var(--mute);font-size:13px}
+  .seg{display:grid;grid-template-columns:1fr 1fr;background:#e7e3db;border-radius:14px;padding:4px;margin-bottom:14px}
+  .seg button{border:0;background:transparent;padding:11px;border-radius:10px;font-weight:600;font-size:15px;color:var(--mute)}
+  .seg button.on{background:var(--card);color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .card{background:var(--card);border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .monto{display:flex;align-items:center;gap:6px;border-bottom:2px solid var(--line);padding-bottom:6px;margin-bottom:14px}
+  .monto b{font-size:28px;color:var(--mute);font-weight:500}
+  .monto input{flex:1;border:0;outline:0;font-size:38px;font-weight:700;color:var(--acc);min-width:0;background:transparent;padding:0}
+  .monto:focus-within{border-color:var(--acc)}
+  label{display:block;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 5px}
+  input,select{width:100%;font-size:16px;padding:12px;border:1px solid var(--line);border-radius:11px;background:#fbfaf8;color:var(--ink);appearance:none;-webkit-appearance:none}
+  select{background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);
+    background-position:calc(100% - 18px) 52%,calc(100% - 13px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px}
+  input:focus,select:focus{outline:2px solid var(--acc);outline-offset:-1px;border-color:transparent}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chips button{border:1px solid var(--line);background:#fbfaf8;border-radius:999px;padding:8px 12px;font-size:14px;color:var(--ink)}
+  .chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  .stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#fbfaf8}
+  .stepper button{border:0;background:transparent;width:46px;height:46px;font-size:22px;color:var(--acc)}
+  .stepper input{border:0;text-align:center;padding:0;background:transparent;font-weight:600}
+  .hint{font-size:13px;color:var(--mute);margin-top:6px}
+  .tog{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .tog button{border:1px solid var(--line);background:#fbfaf8;border-radius:11px;padding:12px;font-size:15px;font-weight:600;color:var(--mute)}
+  .tog button.on{border-color:var(--acc);color:var(--acc);background:#fff}
+  .go{margin-top:18px;width:100%;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:700;color:#fff;background:var(--acc)}
+  .go:disabled{opacity:.5}
+  .hide{display:none!important}
+  h2{font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em;margin:22px 4px 8px;display:flex;justify-content:space-between}
+  h2 button{border:0;background:none;color:var(--acc);font:inherit;padding:0}
+  .list{background:var(--card);border-radius:16px;overflow:hidden}
+  .it{display:flex;gap:10px;align-items:center;padding:11px 14px;border-top:1px solid var(--line)}
+  .it:first-child{border-top:0}
+  .it .d{font-size:12px;color:var(--mute);width:38px;flex:none}
+  .it .t{flex:1;min-width:0}
+  .it .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .it .t small{color:var(--mute);font-size:12px}
+  .it .m{font-weight:700;color:var(--acc);white-space:nowrap}
+  .it.pend{opacity:.6}
+  .empty{padding:14px;color:var(--mute);font-size:14px}
+  .banner{background:#fff4d6;border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:12px}
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;
+    background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-size:15px;transition:.25s;pointer-events:none;max-width:90%}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.err{background:#a3261a}
+  .loading{color:var(--mute);text-align:center;padding:40px 16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Mis cuentas</h1><span id="hoy"></span></header>
+
+  <div id="pendBanner" class="banner hide"></div>
+
+  <div class="seg">
+    <button id="tG" class="on" onclick="modo('gasto')">Gasto</button>
+    <button id="tI" onclick="modo('ingreso')">Ingreso</button>
+  </div>
+
+  <div id="cargando" class="loading">Cargando listas…</div>
+
+  <!-- ===== GASTO ===== -->
+  <form id="fG" class="card hide" onsubmit="enviar(event,'gasto')">
+    <div class="monto"><b>$</b><input id="gMonto" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+    <label>Concepto</label>
+    <input id="gConcepto" placeholder="Ej: supermercado Coto" autocomplete="off">
+    <label>Categoría</label>
+    <div id="gCats" class="chips"></div>
+    <label>Medio de pago</label>
+    <select id="gMedio" onchange="medioCambio()"></select>
+    <div class="row">
+      <div><label>Fecha</label><input id="gFecha" type="date"></div>
+      <div id="cuotasBox"><label>Cuotas</label>
+        <div class="stepper"><button type="button" onclick="cuota(-1)">−</button>
+          <input id="gCuotas" inputmode="numeric" value="1"><button type="button" onclick="cuota(1)">+</button></div>
+      </div>
+    </div>
+    <div id="gHint" class="hint"></div>
+    <button class="go" id="gGo">Guardar gasto</button>
+  </form>
+
+  <!-- ===== INGRESO ===== -->
+  <form id="fI" class="card hide" onsubmit="enviar(event,'ingreso')">
+    <div class="monto"><b id="iSim">$</b><input id="iMonto" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+    <label>Obra / origen</label>
+    <input id="iObra" list="obras" placeholder="Elegí o escribí" autocomplete="off">
+    <datalist id="obras"></datalist>
+    <label>Forma de cobro</label>
+    <select id="iForma" onchange="formaCambio()"></select>
+    <label>Destino (cuenta)</label>
+    <select id="iDestino"></select>
+    <label>Fecha de cobro</label>
+    <input id="iFecha" type="date">
+    <label>¿Va a ahorro?</label>
+    <div class="tog"><button type="button" id="aNo" class="on" onclick="ahorro('NO')">No</button>
+      <button type="button" id="aSi" onclick="ahorro('SI')">Sí</button></div>
+    <button class="go" id="iGo">Guardar ingreso</button>
+  </form>
+
+  <h2><span id="ultTit">Últimos gastos</span><button type="button" onclick="refrescar()">Actualizar</button></h2>
+  <div id="ult" class="list"><div class="empty">—</div></div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+{
+const API = 'https://script.google.com/macros/s/AKfycbzO5IQCKjQ9WfCiKE02VvEl6z9mQ8XhgF1m0jAsS447dF2WVSLdhpCRqPv9sq36SS7G/exec';
+let enviando = false;
+let L = null, MODO = 'gasto', CAT = '', AHORRO = 'NO', ULT = {gastos:[], ingresos:[]};
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } },
+  set(k,v){ try{ localStorage.setItem(k,v) }catch(e){} },
+  json(k,def){ try{ return JSON.parse(localStorage.getItem(k)) ?? def }catch(e){ return def } }
+};
+
+/* --- clave: llega una sola vez en el link de instalación (#k=...) y queda guardada --- */
+const m = location.hash.match(/k=([\w-]+)/);
+if (m) { store.set('clave', m[1]); history.replaceState(null, '', location.pathname); }
+const CLAVE = store.get('clave');
+
+/* --- API --- */
+async function apiGet(a){
+  const r = await fetch(API + '?a=' + a + '&k=' + encodeURIComponent(CLAVE), {redirect:'follow'});
+  const j = await r.json(); if(!j.ok) throw new Error(j.error); return j.data;
+}
+async function apiPost(a, d){
+  const r = await fetch(API, {method:'POST', redirect:'follow', body: JSON.stringify({k:CLAVE, a, d})});
+  const j = await r.json(); if(!j.ok) throw Object.assign(new Error(j.error), {servidor:true}); return j.data;
+}
+
+/* --- utilidades --- */
+function hoyISO(){ const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); }
+function fmt(n,mon){ return (mon==='USD'?'US$ ':'$ ') + Number(n).toLocaleString('es-AR',{maximumFractionDigits:2}); }
+function parseMonto(s){
+  s = String(s||'').trim().replace(/\s|\$/g,'');
+  if(!s) return NaN;
+  if(s.includes(',')) s = s.replace(/\./g,'').replace(',','.');      // 38.830,50
+  else if(/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g,'');      // 38.830
+  return Number(s);
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(msg,err){ const t=$('toast'); t.textContent=msg; t.className='toast show'+(err?' err':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast',2800); }
+function opts(sel, arr){ sel.innerHTML = arr.map(x=>`<option>${esc(x)}</option>`).join(''); }
+
+$('hoy').textContent = new Date().toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'});
+$('gFecha').value = $('iFecha').value = hoyISO();
+
+/* --- arranque: primero lo guardado (abre al instante, aun sin señal), después lo fresco --- */
+if (!CLAVE) {
+  $('cargando').textContent = 'Falta la clave. Abrí esta app desde el link de instalación que te pasé.';
+} else {
+  const cache = store.json('listas', null);
+  if (cache) init(cache);
+  refrescar(!cache);
+  enviarPendientes();
+}
+window.addEventListener('online', enviarPendientes);
+
+async function refrescar(mostrarError){
+  try { const d = await apiGet('listas'); store.set('listas', JSON.stringify(d)); init(d); }
+  catch(e){ if(mostrarError) $('cargando').textContent = 'No pude conectar con la planilla: ' + e.message; else toast('Sin conexión: muestro lo último guardado', true); }
+}
+
+function init(data){
+  const primera = !L;
+  L = data; ULT = data.ultimos || ULT;
+  $('cargando').classList.add('hide');
+  const lastCat = CAT || store.get('cat');
+  $('gCats').innerHTML = L.categorias.map(c=>`<button type="button" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+  if(lastCat && L.categorias.includes(lastCat)) setCat(lastCat);
+  if(primera){
+    const keep = (sel, arr, k) => { opts(sel, arr); const v = store.get(k); if(v && arr.includes(v)) sel.value = v; };
+    keep($('gMedio'), L.medios.map(m=>m.nombre), 'medio');
+    keep($('iForma'), L.formas.map(f=>f.nombre), 'forma');
+    keep($('iDestino'), L.cuentas.map(c=>c.nombre), 'destino');
+  } else {
+    const re = (sel, arr) => { const v = sel.value; opts(sel, arr); if(arr.includes(v)) sel.value = v; };
+    re($('gMedio'), L.medios.map(m=>m.nombre)); re($('iForma'), L.formas.map(f=>f.nombre)); re($('iDestino'), L.cuentas.map(c=>c.nombre));
+  }
+  $('obras').innerHTML = L.obras.map(o=>`<option value="${esc(o)}">`).join('');
+  medioCambio(); formaCambio(); modo(MODO);
+}
+$('gCats').onclick = e => { const b=e.target.closest('button'); if(b) setCat(b.dataset.c); };
+
+window.modo = function(m){
+  MODO = m;
+  document.body.className = m==='ingreso' ? 'ingreso' : '';
+  $('tG').classList.toggle('on', m==='gasto'); $('tI').classList.toggle('on', m==='ingreso');
+  if(!L) return;
+  $('fG').classList.toggle('hide', m!=='gasto'); $('fI').classList.toggle('hide', m!=='ingreso');
+  pintarUlt();
+};
+function setCat(c){ CAT=c; [...$('gCats').children].forEach(b=>b.classList.toggle('on', b.dataset.c===c)); }
+function medio(){ return (L && L.medios.find(m=>m.nombre===$('gMedio').value)) || {}; }
+window.medioCambio = function(){
+  const credito = /cr[eé]dito/i.test(medio().tipo || '');
+  $('cuotasBox').style.visibility = credito ? 'visible' : 'hidden';
+  if(!credito) $('gCuotas').value = 1;
+  hintCuota();
+};
+window.cuota = function(d){ $('gCuotas').value = Math.max(1,(parseInt($('gCuotas').value,10)||1)+d); hintCuota(); };
+function hintCuota(){
+  const n = parseInt($('gCuotas').value,10)||1, v = parseMonto($('gMonto').value);
+  $('gHint').textContent = (n>1 && v>0) ? `${n} cuotas de ${fmt(v/n)} · el monto es el TOTAL de la compra` : '';
+}
+$('gMonto').addEventListener('input', hintCuota);
+$('gCuotas').addEventListener('input', hintCuota);
+window.formaCambio = function(){
+  const f = (L && L.formas.find(x=>x.nombre===$('iForma').value)) || {};
+  $('iSim').textContent = f.moneda==='USD' ? 'US$' : '$';
+};
+window.ahorro = function(v){ AHORRO=v; $('aSi').classList.toggle('on',v==='SI'); $('aNo').classList.toggle('on',v==='NO'); };
+
+/* --- guardar (si no hay señal, queda en cola y se manda solo después) --- */
+window.enviar = async function(ev, tipo){
+  ev.preventDefault();
+  let d, btn;
+  if(tipo==='gasto'){
+    d = { fecha:$('gFecha').value, concepto:$('gConcepto').value.trim(), categoria:CAT, medio:$('gMedio').value,
+          monto:parseMonto($('gMonto').value), cuotas:parseInt($('gCuotas').value,10)||1 };
+    if(!(d.monto>0)) return toast('Poné el monto', true);
+    if(!d.concepto) return toast('Poné un concepto', true);
+    if(!d.categoria) return toast('Elegí una categoría', true);
+    btn = $('gGo');
+  } else {
+    d = { fecha:$('iFecha').value, obra:$('iObra').value.trim(), forma:$('iForma').value, destino:$('iDestino').value,
+          monto:parseMonto($('iMonto').value), ahorro:AHORRO };
+    if(!(d.monto>0)) return toast('Poné el monto', true);
+    if(!d.obra) return toast('Poné la obra u origen', true);
+    btn = $('iGo');
+  }
+  if(!d.fecha) return toast('Poné la fecha', true);
+  btn.disabled = true; const txt = btn.textContent; btn.textContent = 'Guardando…';
+  try {
+    const u = await apiPost(tipo, d);
+    ULT = u; pintarUlt(); toast(tipo==='gasto' ? 'Gasto guardado ✓' : 'Ingreso guardado ✓');
+    limpiar(tipo, d);
+  } catch(e) {
+    if (e.servidor) { toast('No se guardó: ' + e.message, true); }
+    else {
+      const q = store.json('pendientes', []); q.push({tipo, d, id: Date.now()}); store.set('pendientes', JSON.stringify(q));
+      toast('Sin señal: queda guardado en el celu y se manda solo', false);
+      limpiar(tipo, d); pintarUlt();
+    }
+  } finally { btn.disabled=false; btn.textContent=txt; }
+};
+function limpiar(tipo, d){
+  if(tipo==='gasto'){ store.set('cat', CAT); store.set('medio', d.medio);
+    $('gMonto').value=''; $('gConcepto').value=''; $('gCuotas').value=1; hintCuota(); }
+  else { store.set('forma', d.forma); store.set('destino', d.destino);
+    $('iMonto').value=''; $('iObra').value=''; ahorro('NO'); }
+}
+async function enviarPendientes(){
+  if (enviando || !CLAVE) return; enviando = true;
+  try {
+    let q = store.json('pendientes', []);
+    while (q.length) {
+      const p = q[0];
+      try { ULT = await apiPost(p.tipo, p.d); }
+      catch(e){ if(!e.servidor) break; toast('Un movimiento pendiente falló: ' + e.message, true); }
+      q.shift(); store.set('pendientes', JSON.stringify(q));
+    }
+    pintarUlt();
+  } finally { enviando = false; }
+}
+
+function pintarUlt(){
+  const q = store.json('pendientes', []);
+  $('pendBanner').classList.toggle('hide', !q.length);
+  $('pendBanner').textContent = q.length ? `${q.length} movimiento(s) esperando señal para mandarse a la planilla.` : '';
+  const pend = q.filter(p=>p.tipo===MODO).map(p=>({fecha:p.d.fecha.slice(8,10)+'/'+p.d.fecha.slice(5,7),
+    texto:(p.d.concepto||p.d.obra), sub:'Pendiente de envío', monto:p.d.monto, moneda: MODO==='ingreso' && (L?.formas.find(f=>f.nombre===p.d.forma)||{}).moneda==='USD' ? 'USD':'ARS', pend:true}));
+  const arr = pend.concat(MODO==='gasto' ? ULT.gastos : ULT.ingresos);
+  $('ultTit').textContent = MODO==='gasto' ? 'Últimos gastos' : 'Últimos ingresos';
+  $('ult').innerHTML = arr.length ? arr.map(x=>`<div class="it${x.pend?' pend':''}"><div class="d">${esc(x.fecha)}</div>
+    <div class="t"><div>${esc(x.texto)}</div><small>${esc(x.sub)}</small></div><div class="m">${esc(fmt(x.monto,x.moneda))}</div></div>`).join('')
+    : '<div class="empty">Todavía no hay movimientos.</div>';
+}
+window.refrescar = () => refrescar(false);
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
