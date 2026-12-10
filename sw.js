@@ -1,5 +1,5 @@
 // Guarda la app en el celu para que abra al instante y sin señal.
-const CACHE = 'mis-cuentas-v5';
+const CACHE = 'mis-cuentas-v6';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

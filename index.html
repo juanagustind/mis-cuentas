@@ -27,7 +27,7 @@
   .kpi div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
   .kpi b{font-size:20px}
   .kpi .debe b{color:#c2462e}
-  .sub{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#efe9df;border-radius:12px;padding:3px;margin-top:14px}
+  .sub{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#efe9df;border-radius:12px;padding:3px;margin-top:14px}
   .sub button{border:0;background:transparent;border-radius:9px;padding:9px 2px;font-size:13px;font-weight:600;color:var(--mute)}
   .sub button.on{background:#fff;color:var(--acc);box-shadow:0 1px 2px rgba(0,0,0,.08)}
   .rec{border:1px dashed var(--acc);border-radius:12px;padding:10px 12px;margin-top:12px}
@@ -35,6 +35,11 @@
   .rec .chk{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:600}
   .rec .chk input{width:20px;height:20px}
   .warn{color:#a3261a;font-size:13px;margin-top:6px}
+  .porobra{margin-top:8px;font-size:13px;color:var(--mute)}
+  .porobra div{display:flex;justify-content:space-between;padding:3px 2px;border-top:1px dashed var(--line)}
+  .porobra div:first-child{border-top:0}
+  .porobra b{color:var(--ink);font-weight:600}
+  .porobra span:last-child{white-space:nowrap;margin-left:8px;text-align:right}
   .links{display:flex;justify-content:space-between;margin-top:14px;font-size:14px}
   .links a,.links button{color:var(--acc);font-weight:600;border:0;background:none;padding:0;font-size:14px;text-decoration:none}
   .rep-ok{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
@@ -147,23 +152,26 @@
   </form>
 
   <!-- ===== OBRAS / CAJA CHICA ===== -->
-  <div id="oTot" class="tot hide"><div><small>Te deben las obras</small><b id="oTotDeuda">$ 0</b></div><div><small>En cajas chicas</small><b id="oTotCaja">$ 0</b></div></div>
+  <div id="oTot" class="tot hide"><div><small>Te deben</small><b id="oTotDeuda">$ 0</b></div><div><small>En cajas chicas</small><b id="oTotCaja">$ 0</b></div></div>
   <form id="fO" class="card hide" onsubmit="guardarCaja(event)">
-    <label>Obra</label>
-    <select id="oObra" onchange="obraCambio()"></select>
-    <div id="oNueva" class="hide">
-      <div class="row"><div><label>Nombre de la obra</label><input id="oNuevaNom" autocomplete="off"></div>
-      <div><label>Cliente</label><input id="oNuevaCli" autocomplete="off"></div></div>
+    <label>Caja (cliente / constructora)</label>
+    <select id="oCaja" onchange="cajaCambio()"></select>
+    <div id="oNuevaCaja" class="hide">
+      <div class="row"><div><label>Cliente / constructora</label><input id="oNuevaCajaNom" autocomplete="off" placeholder="Ej: TERRAZUL"></div>
+      <div><label>Primera obra</label><input id="oNuevaCajaObra" autocomplete="off"></div></div>
     </div>
     <div class="kpi"><div><small>Saldo caja</small><b id="oSaldo">$ 0</b></div><div class="debe"><small>Te debe</small><b id="oDeuda">$ 0</b></div></div>
+    <div id="oPorObra" class="porobra"></div>
     <div class="sub" id="oAcc">
       <button type="button" data-a="gasto" class="on">Gasto</button>
       <button type="button" data-a="ingreso">Ingreso caja</button>
       <button type="button" data-a="recupero">Recuperar</button>
-      <button type="button" data-a="cobro">Cobro cliente</button>
     </div>
     <div class="monto" style="margin-top:14px"><b>$</b><input id="oMonto" inputmode="decimal" placeholder="0" autocomplete="off"></div>
     <div id="oBoxGasto">
+      <label>Obra</label>
+      <select id="oObra" onchange="obraCambio()"></select>
+      <div id="oNuevaObra" class="hide"><label>Nombre de la obra nueva</label><input id="oNuevaObraNom" autocomplete="off"></div>
       <label>Concepto</label>
       <input id="oConcepto" placeholder="Ej: 10 bolsas de cemento" autocomplete="off">
       <label>Categoría</label>
@@ -183,7 +191,7 @@
       <div><label>Nota (opcional)</label><input id="oNota" autocomplete="off"></div>
     </div>
     <button class="go" id="oGo">Guardar</button>
-    <div class="links"><button type="button" id="oPdf" onclick="pdfObra()">Estado de cuenta (PDF)</button><a id="oLink" href="#" target="_blank" rel="noopener">Abrir planilla</a></div>
+    <div class="links"><button type="button" id="oPdf" onclick="pdfCaja()">Estado de cuenta (PDF)</button><a id="oLink" href="#" target="_blank" rel="noopener">Abrir planilla</a></div>
     <div id="oRes" class="hide"><div class="rep-ok"><button type="button" onclick="descargarPdf()">Descargar</button><button type="button" class="shareBtn" onclick="compartirPdf()">Compartir</button></div></div>
   </form>
 
@@ -409,8 +417,9 @@ function pintarUlt(){
   }, {passive:true});
 }
 
-/* --- obras / caja chica --- */
+/* --- obras / caja chica (una caja por cliente; cada gasto va a una obra) --- */
 let C = store.json('caja', null), OACC = 'gasto', OPAGO = 'Caja chica', OCAT = '', recTocado = false;
+if (C && !C.cajas) C = null; // dato guardado con el formato viejo
 const NUEVA = '__nueva__';
 $('oFecha').value = hoyISO();
 function puedeCompartir(){ try { return !!(PDF && navigator.canShare && navigator.canShare({files:[PDF]})); } catch(e){ return false; } }
@@ -418,68 +427,76 @@ async function cargarCaja(mostrar){
   try { const d = await apiGet('caja'); C = d; store.set('caja', JSON.stringify(d)); if(MODO==='obras') pintarCaja(); }
   catch(e){ if(mostrar && !C) toast('No pude leer la caja chica: ' + e.message, true); }
 }
-function obraSel(){ return C && C.obras.find(o=>o.nombre===$('oObra').value); }
+function cajaSel(){ return C && C.cajas.find(c=>c.nombre===$('oCaja').value); }
 function pintarCaja(){
-  if(!C) { $('oObra').innerHTML = '<option>Cargando…</option>'; return; }
-  const activas = C.obras.filter(o=>o.estado!=='Terminada');
-  const prev = $('oObra').value || store.get('obraSel');
-  $('oObra').innerHTML = activas.map(o=>`<option value="${esc(o.nombre)}">${esc(o.nombre)}${o.cliente?' · '+esc(o.cliente):''}</option>`).join('') + `<option value="${NUEVA}">+ Nueva obra…</option>`;
-  if (prev && (activas.some(o=>o.nombre===prev) || prev===NUEVA)) $('oObra').value = prev;
-  $('oTotDeuda').textContent = fmt(C.obras.reduce((a,o)=>a+o.deuda,0));
-  $('oTotCaja').textContent = fmt(C.obras.reduce((a,o)=>a+o.saldo,0));
+  if(!C) { $('oCaja').innerHTML = '<option>Cargando…</option>'; return; }
+  const prev = $('oCaja').value || store.get('cajaSel');
+  $('oCaja').innerHTML = C.cajas.map(c=>`<option value="${esc(c.nombre)}">${esc(c.nombre)}</option>`).join('') + `<option value="${NUEVA}">+ Nueva caja (cliente)…</option>`;
+  if (prev && (C.cajas.some(c=>c.nombre===prev) || prev===NUEVA)) $('oCaja').value = prev;
+  $('oTotDeuda').textContent = fmt(C.cajas.reduce((a,c)=>a+c.deuda,0));
+  $('oTotCaja').textContent = fmt(C.cajas.reduce((a,c)=>a+c.saldo,0));
   $('oCats').innerHTML = C.categorias.map(c=>`<button type="button" data-c="${esc(c)}" class="${c===OCAT?'on':''}">${esc(c)}</button>`).join('');
   $('oLink').href = C.url || '#';
-  obraCambio();
+  cajaCambio();
 }
-function obraCambio(){
-  const nueva = $('oObra').value === NUEVA;
-  $('oNueva').classList.toggle('hide', !nueva);
-  if (!nueva) store.set('obraSel', $('oObra').value);
-  const o = obraSel() || {saldo:0, deuda:0};
-  $('oSaldo').textContent = fmt(o.saldo); $('oDeuda').textContent = fmt(o.deuda);
-  $('oSaldo').style.color = o.saldo < 0 ? '#a3261a' : '';
+function cajaCambio(){
+  const nueva = $('oCaja').value === NUEVA;
+  $('oNuevaCaja').classList.toggle('hide', !nueva);
+  if (!nueva) store.set('cajaSel', $('oCaja').value);
+  const c = cajaSel() || {saldo:0, deuda:0, obras:[]};
+  $('oSaldo').textContent = fmt(c.saldo); $('oDeuda').textContent = fmt(c.deuda);
+  $('oSaldo').style.color = c.saldo < 0 ? '#a3261a' : '';
+  const activas = c.obras.filter(o=>o.estado!=='Terminada');
+  $('oPorObra').innerHTML = activas.length > 1 || activas.some(o=>o.gastado) ? activas.map(o=>`<div><span>${esc(o.nombre)}</span><span>gastado <b>${esc(fmt(o.gastado))}</b>${o.mio?` · tuyo ${esc(fmt(o.mio))}`:''}</span></div>`).join('') : '';
+  const prevO = $('oObra').value || store.get('obraSel');
+  $('oObra').innerHTML = activas.map(o=>`<option value="${esc(o.nombre)}">${esc(o.nombre)}</option>`).join('') + `<option value="${NUEVA}">+ Nueva obra…</option>`;
+  if (prevO && activas.some(o=>o.nombre===prevO)) $('oObra').value = prevO;
+  if (nueva) $('oObra').value = NUEVA;
+  $('oObra').disabled = nueva;
   $('oPdf').style.visibility = nueva ? 'hidden' : 'visible';
   $('oRes').classList.add('hide');
   recTocado = false;
+  obraCambio();
   accion(OACC);
   pintarMovsObra();
+}
+function obraCambio(){
+  const nuevaCaja = $('oCaja').value === NUEVA;
+  $('oNuevaObra').classList.toggle('hide', !($('oObra').value === NUEVA && !nuevaCaja));
+  if ($('oObra').value !== NUEVA) store.set('obraSel', $('oObra').value);
 }
 function accion(a){
   OACC = a;
   [...$('oAcc').children].forEach(b=>b.classList.toggle('on', b.dataset.a===a));
   $('oBoxGasto').classList.toggle('hide', a!=='gasto');
-  const o = obraSel() || {saldo:0, deuda:0};
-  $('oBoxRec').classList.toggle('hide', !(a==='ingreso' && o.deuda>0));
-  $('oGo').textContent = {gasto:'Guardar gasto', ingreso:'Guardar ingreso a caja', recupero:'Recuperar mi dinero', cobro:'Registrar cobro al cliente'}[a];
-  if (a==='recupero') $('oMonto').value = fmtIn(Math.max(0, Math.min(o.saldo, o.deuda)));
-  if (a==='cobro') $('oMonto').value = fmtIn(Math.max(0, o.deuda));
-  if (a==='gasto' || a==='ingreso') { if(['recupero','cobro'].includes(accion._prev)) $('oMonto').value=''; }
+  const c = cajaSel() || {saldo:0, deuda:0};
+  $('oBoxRec').classList.toggle('hide', !(a==='ingreso' && c.deuda>0));
+  $('oGo').textContent = {gasto:'Guardar gasto', ingreso:'Guardar ingreso a caja', recupero:'Recuperar mi dinero'}[a];
+  if (a==='recupero') $('oMonto').value = fmtIn(Math.max(0, Math.min(c.saldo, c.deuda)));
+  else if (accion._prev==='recupero') $('oMonto').value='';
   accion._prev = a;
   revisarCaja();
 }
 function fmtIn(n){ return n ? String(Math.round(n*100)/100).replace('.',',') : ''; }
 function pagoCaja(p){ OPAGO=p; $('oPCaja').classList.toggle('on',p==='Caja chica'); $('oPMio').classList.toggle('on',p==='Mi dinero'); revisarCaja(); }
 function revisarCaja(){
-  const o = obraSel() || {saldo:0, deuda:0}, v = parseMonto($('oMonto').value) || 0;
+  const c = cajaSel() || {saldo:0, deuda:0, nombre:''}, v = parseMonto($('oMonto').value) || 0;
   let hint='', warn='';
   if (OACC==='gasto') {
-    if (OPAGO==='Caja chica' && v > o.saldo) warn = `La caja tiene ${fmt(o.saldo)}. Si lo pagaste con tu plata, elegí "Mi dinero" y la obra te lo va a deber.`;
-    if (OPAGO==='Mi dinero') hint = 'Queda anotado como deuda de la obra con vos. Lo recuperás cuando entre plata a la caja o cuando el cliente te lo pague.';
+    if (OPAGO==='Caja chica' && v > c.saldo) warn = `La caja tiene ${fmt(c.saldo)}. Si lo pagaste con tu plata, elegí "Mi dinero" y ${c.nombre||'el cliente'} te lo va a deber.`;
+    if (OPAGO==='Mi dinero') hint = 'Queda como deuda del cliente con vos. Lo recuperás cuando entre plata a la caja.';
   } else if (OACC==='ingreso') {
-    if (o.deuda>0) {
-      if (!recTocado) $('oRecMonto').value = fmtIn(Math.min(o.deuda, v));
+    if (c.deuda>0) {
+      if (!recTocado) $('oRecMonto').value = fmtIn(Math.min(c.deuda, v));
       const r = $('oRecOn').checked ? (parseMonto($('oRecMonto').value)||0) : 0;
       $('oRecRow').classList.toggle('hide', !$('oRecOn').checked);
-      if (r > o.deuda) warn = `La obra te debe ${fmt(o.deuda)}: no podés recuperar más que eso.`;
-      else if (r > v + o.saldo) warn = 'El recupero supera lo que queda en la caja.';
-      else hint = r>0 ? `En la caja quedan ${fmt(o.saldo + v - r)} y la obra te queda debiendo ${fmt(o.deuda - r)}.` : '';
-    } else hint = 'Plata que entra a la caja chica de la obra (la pone el cliente).';
+      if (r > c.deuda) warn = `${c.nombre} te debe ${fmt(c.deuda)}: no podés recuperar más que eso.`;
+      else if (r > v + c.saldo) warn = 'El recupero supera lo que queda en la caja.';
+      else hint = r>0 ? `En la caja quedan ${fmt(c.saldo + v - r)} y te quedan debiendo ${fmt(c.deuda - r)}.` : '';
+    } else hint = 'Plata que entra a la caja chica del cliente (sirve para todas sus obras).';
   } else if (OACC==='recupero') {
     hint = 'Sacás de la caja lo que pusiste vos.';
-    if (v > o.deuda) warn = `La obra te debe ${fmt(o.deuda)}.`; else if (v > o.saldo) warn = `La caja tiene ${fmt(o.saldo)}.`;
-  } else if (OACC==='cobro') {
-    hint = 'El cliente te pagó directo lo que le adelantaste (no pasa por la caja).';
-    if (v > o.deuda) warn = `La obra te debe ${fmt(o.deuda)}.`;
+    if (v > c.deuda) warn = `${c.nombre} te debe ${fmt(c.deuda)}.`; else if (v > c.saldo) warn = `La caja tiene ${fmt(c.saldo)}.`;
   }
   $('oHint').textContent = hint; $('oWarn').textContent = warn;
 }
@@ -492,25 +509,31 @@ $('oRecOn').addEventListener('change', revisarCaja);
 async function guardarCaja(ev){
   ev.preventDefault();
   if (!C) return toast('Todavía no cargó la caja chica', true);
-  const nueva = $('oObra').value === NUEVA;
-  const obra = nueva ? $('oNuevaNom').value.trim() : $('oObra').value;
-  if (!obra) return toast('Poné el nombre de la obra', true);
-  const o = obraSel() || {saldo:0, deuda:0};
-  const d = { accion: OACC, obra, cliente: nueva ? $('oNuevaCli').value.trim() : '', fecha: $('oFecha').value,
-              monto: parseMonto($('oMonto').value), nota: $('oNota').value.trim() };
+  const nuevaCaja = $('oCaja').value === NUEVA;
+  const caja = nuevaCaja ? $('oNuevaCajaNom').value.trim().toUpperCase() : $('oCaja').value;
+  if (!caja) return toast('Poné el nombre del cliente / constructora', true);
+  let obra = '';
+  if (nuevaCaja) { obra = $('oNuevaCajaObra').value.trim(); if (!obra) return toast('Poné la primera obra de ese cliente', true); }
+  if (OACC==='gasto' && !nuevaCaja) {
+    obra = $('oObra').value === NUEVA ? $('oNuevaObraNom').value.trim() : $('oObra').value;
+    if (!obra) return toast('Elegí la obra', true);
+  }
+  const c = cajaSel() || {saldo:0, deuda:0};
+  const d = { accion: OACC, caja, obra, fecha: $('oFecha').value, monto: parseMonto($('oMonto').value), nota: $('oNota').value.trim() };
   if (!(d.monto>0)) return toast('Poné el monto', true);
   if (!d.fecha) return toast('Poné la fecha', true);
   if (OACC==='gasto') {
     d.concepto = $('oConcepto').value.trim(); d.categoria = OCAT || 'Varios'; d.pago = OPAGO;
     if (!d.concepto) return toast('Poné un concepto', true);
   }
-  if (OACC==='ingreso' && o.deuda>0 && $('oRecOn').checked) d.recupero = parseMonto($('oRecMonto').value) || 0;
+  if (OACC==='ingreso' && c.deuda>0 && $('oRecOn').checked) d.recupero = parseMonto($('oRecMonto').value) || 0;
   if ($('oWarn').textContent && OACC!=='gasto') return toast($('oWarn').textContent, true);
   const btn=$('oGo'), txt=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
   try {
     C = await apiPost('caja', d); store.set('caja', JSON.stringify(C));
-    if (nueva) { store.set('obraSel', obra); $('oObra').value = obra; $('oNuevaNom').value=''; $('oNuevaCli').value=''; }
-    $('oMonto').value=''; $('oConcepto').value=''; $('oNota').value=''; recTocado=false;
+    if (nuevaCaja) { store.set('cajaSel', caja); $('oCaja').value = caja; $('oNuevaCajaNom').value=''; $('oNuevaCajaObra').value=''; }
+    if (obra) store.set('obraSel', obra);
+    $('oNuevaObraNom').value=''; $('oMonto').value=''; $('oConcepto').value=''; $('oNota').value=''; recTocado=false;
     pintarCaja(); toast('Guardado en la caja chica ✓');
   } catch(e) {
     if (e.servidor) toast('No se guardó: ' + e.message, true);
@@ -520,20 +543,20 @@ async function guardarCaja(ev){
 }
 function pintarMovsObra(){
   if (MODO!=='obras') return;
-  $('ultTit').textContent = 'Movimientos de la obra';
-  const nom = $('oObra').value;
-  const arr = C ? C.movs.filter(m=>m.obra===nom).slice(0,15) : [];
+  $('ultTit').textContent = 'Movimientos de la caja';
+  const nom = $('oCaja').value;
+  const arr = C ? C.movs.filter(m=>m.caja===nom).slice(0,20) : [];
   const signo = m => m.tipo==='Ingreso a caja' ? '+' : (m.tipo==='Gasto' && m.pago==='Mi dinero') ? '' : '−';
-  const sub = m => m.tipo==='Gasto' ? `${m.categoria||'Gasto'} · ${m.pago==='Mi dinero'?'pagado con mi dinero':'caja chica'}` : m.tipo;
+  const sub = m => m.tipo==='Gasto' ? `${m.obra} · ${m.pago==='Mi dinero'?'con mi dinero':'caja chica'}` : m.tipo;
   $('ult').innerHTML = arr.length ? arr.map(m=>`<div class="it"><div class="d">${esc(m.fecha)}</div>
     <div class="t"><div>${esc(m.concepto)}</div><small>${esc(sub(m))}</small></div><div class="m">${signo(m)}${esc(fmt(m.monto))}</div></div>`).join('')
-    : '<div class="empty">Sin movimientos para esta obra.</div>';
+    : '<div class="empty">Sin movimientos en esta caja.</div>';
 }
-async function pdfObra(){
-  const obra = $('oObra').value; if (!obra || obra===NUEVA) return;
+async function pdfCaja(){
+  const caja = $('oCaja').value; if (!caja || caja===NUEVA) return;
   const b=$('oPdf'), t=b.textContent; b.textContent='Generando PDF…'; b.disabled=true; $('oRes').classList.add('hide');
   try {
-    const d = await apiGet('cajaPdf&obra=' + encodeURIComponent(obra));
+    const d = await apiGet('cajaPdf&caja=' + encodeURIComponent(caja));
     const bytes = Uint8Array.from(atob(d.base64), c=>c.charCodeAt(0));
     PDF = new File([bytes], d.nombre, {type:'application/pdf'});
     $('oRes').querySelector('.shareBtn').classList.toggle('hide', !puedeCompartir());
@@ -579,7 +602,7 @@ async function compartirPdf(){
   try{ await navigator.share({files:[PDF], title:PDF.name}); }catch(e){ if(e.name!=='AbortError') toast('No se pudo compartir', true); }
 }
 
-Object.assign(window, { guardarCaja, obraCambio, pagoCaja, pdfObra, generarPdf, descargarPdf, compartirPdf, presetHojas, modo, medioCambio, cuota, formaCambio, ahorro, enviar, refrescar: () => MODO==='obras' ? cargarCaja(true) : refrescar(false) });
+Object.assign(window, { guardarCaja, cajaCambio, obraCambio, pagoCaja, pdfCaja, generarPdf, descargarPdf, compartirPdf, presetHojas, modo, medioCambio, cuota, formaCambio, ahorro, enviar, refrescar: () => MODO==='obras' ? cargarCaja(true) : refrescar(false) });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
