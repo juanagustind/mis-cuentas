@@ -327,7 +327,7 @@ function cajaSetup_() {
   const pers = SpreadsheetApp.openById(ID_PLANILLA);
   const ss = SpreadsheetApp.create('CAJA CHICA OBRAS');
   ss.setSpreadsheetTimeZone(pers.getSpreadsheetTimeZone());
-  ss.setSpreadsheetLocale(pers.getSpreadsheetLocale());
+  ss.setSpreadsheetLocale('en_US'); // las fórmulas se escriben con comas; al final pasa a español
   const AZUL = '#2d4a6b', GRIS = '#77736b';
 
   const titulo = (sh, t, sub) => {
@@ -421,6 +421,8 @@ function cajaSetup_() {
   ec.getRange('F13:G500').setNumberFormat('$ #,##0.##;-$ #,##0.##;"–"');
   ec.setColumnWidth(1, 210); ec.setColumnWidth(2, 170); ec.setColumnWidth(3, 260); ec.setColumnWidths(4, 4, 140);
 
+  SpreadsheetApp.flush();
+  ss.setSpreadsheetLocale(pers.getSpreadsheetLocale());
   ss.setActiveSheet(ob);
   props.setProperty('CAJA_ID', ss.getId());
   SpreadsheetApp.flush();
