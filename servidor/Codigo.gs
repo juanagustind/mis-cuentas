@@ -290,7 +290,7 @@ function corregirFechas_(aplicar) {
 
 /** Arreglos puntuales en la planilla: [{hoja, celda, formula | valor | limpiar}] */
 function reparar_(d) {
-  const ss = SpreadsheetApp.openById(ID_PLANILLA);
+  const ss = SpreadsheetApp.openById(d.archivo === 'caja' ? cajaId_() : ID_PLANILLA);
   const hechos = [];
   (d.cambios || []).forEach(c => {
     const r = ss.getSheetByName(c.hoja).getRange(c.celda);
@@ -304,63 +304,9 @@ function reparar_(d) {
   return { hechos, valores: (d.leer || []).map(x => ({ celda: x, valor: ss.getRange(x).getDisplayValues() })) };
 }
 
-/* =====================================================================
- *  CAJA CHICA DE OBRAS  (planilla aparte: "CAJA CHICA OBRAS")
- * ===================================================================== */
-
-const CAJA_TIPOS = ['Ingreso a caja', 'Gasto', 'Recupero desde caja', 'Cobro de deuda al cliente'];
-const CAJA_PAGO = ['Caja chica', 'Mi dinero'];
-const CAJA_CATS = ['Materiales', 'Mano de obra', 'Fletes', 'Herramientas', 'Combustible / viáticos', 'Comida', 'Trámites', 'Varios'];
-
-function cajaId_() {
-  const id = PropertiesService.getScriptProperties().getProperty('CAJA_ID');
-  if (!id) throw new Error('La planilla de caja chica todavía no está creada');
-  return id;
-}
-
-/** Crea la planilla CAJA CHICA OBRAS (una sola vez). */
-function cajaSetup_() {
-  const props = PropertiesService.getScriptProperties();
-  const ya = props.getProperty('CAJA_ID');
-  if (ya) return { creada: false, url: SpreadsheetApp.openById(ya).getUrl() };
-
-  const pers = SpreadsheetApp.openById(ID_PLANILLA);
-  const ss = SpreadsheetApp.create('CAJA CHICA OBRAS');
-  ss.setSpreadsheetTimeZone(pers.getSpreadsheetTimeZone());
-  ss.setSpreadsheetLocale('en_US'); // las fórmulas se escriben con comas; al final pasa a español
-  const AZUL = '#2d4a6b', GRIS = '#77736b';
-
-  const titulo = (sh, t, sub) => {
-    sh.getRange('A1').setValue(t).setFontSize(16).setFontWeight('bold');
-    sh.getRange('A2').setValue(sub).setFontColor(GRIS).setFontStyle('italic');
-  };
-  const encabezado = (sh, fila, textos) => sh.getRange(fila, 1, 1, textos.length).setValues([textos])
-    .setBackground(AZUL).setFontColor('#ffffff').setFontWeight('bold').setWrap(true).setVerticalAlignment('middle');
-
-  // CONFIG
-  const cfg = ss.getSheets()[0].setName('CONFIG');
-  titulo(cfg, 'Configuración', 'Listas de los desplegables. Agregá ítems en la primera fila vacía de cada columna.');
-  encabezado(cfg, 4, ['TIPOS DE MOVIMIENTO', '', 'PAGADO CON', '', 'CATEGORÍAS DE GASTO']);
-  cfg.getRange(5, 1, CAJA_TIPOS.length, 1).setValues(CAJA_TIPOS.map(x => [x]));
-  cfg.getRange(5, 3, CAJA_PAGO.length, 1).setValues(CAJA_PAGO.map(x => [x]));
-  cfg.getRange(5, 5, CAJA_CATS.length, 1).setValues(CAJA_CATS.map(x => [x]));
-  cfg.setColumnWidths(1, 5, 190);
-
-  // OBRAS
-  const ob = ss.insertSheet('OBRAS', 0);
-  titulo(ob, 'Obras', 'Una fila por obra. Saldo de caja, lo que la obra te debe y lo gastado se calculan solos desde MOVIMIENTOS.');
-  encabezado(ob, 4, ['OBRA', 'CLIENTE', 'ESTADO', 'SALDO CAJA', 'TE DEBE', 'GASTADO TOTAL', 'ÚLTIMO MOVIMIENTO']);
-  const cfgP = pers.getSheetByName('CONFIG');
-  const obrasP = cfgP.getRange(5, 10, Math.max(cfgP.getLastRow() - 4, 1), 3).getValues().filter(r => String(r[0]).trim());
-  if (obrasP.length) ob.getRange(5, 1, obrasP.length, 3).setValues(obrasP.map(r => [String(r[0]).trim(), String(r[1]).trim(), r[2] || 'En curso']));
-  const F = [];
-  for (let r = 5; r <= 104; r++) F.push([
-    '=IF($A' + r + '="","",SUMIFS(MOVIMIENTOS!$J$5:$J,MOVIMIENTOS!$B$5:$B,$A' + r + '))',
-    '=IF($A' + r + '="","",SUMIFS(MOVIMIENTOS!$K$5:$K,MOVIMIENTOS!$B$5:$B,$A' + r + '))',
-    '=IF($A' + r + '="","",SUMIFS(MOVIMIENTOS!$F$5:$F,MOVIMIENTOS!$B$5:$B,$A' + r + ',MOVIMIENTOS!$C$5:$C,"Gasto"))',
-    '=IF($A' + r + '="","",IF(MAXIFS(MOVIMIENTOS!$A$5:$A,MOVIMIENTOS!$B$5:$B,$A' + r + ')=0,"",MAXIFS(MOVIMIENTOS!$A$5:$A,MOVIMIENTOS!$B$5:$B,$A' + r + ')))'
-  ]);
-  ob.getRange(5, 4, 100, 4).setFormulas(F).setBackground('#f1efea');
+/** Fórmulas de OBRAS (se escriben cuando MOVIMIENTOS ya existe). */
+function cajaFormulasObras_(ob) {
+  ob.getRange(5, 4, 100, 4).setBackground('#f1efea');
   ob.getRange('D5:F104').setNumberFormat('$ #,##0;-$ #,##0;"–"');
   ob.getRange('G5:G104').setNumberFormat('dd/mm/yyyy');
   ob.getRange('I4').setValue('TOTAL QUE TE DEBEN LAS OBRAS').setFontWeight('bold');
@@ -392,6 +338,7 @@ function cajaSetup_() {
   mv.setColumnWidths(5, 3, 120); mv.setColumnWidth(8, 180); mv.setColumnWidth(9, 70); mv.setColumnWidths(10, 2, 120); mv.setColumnWidth(12, 120);
   mv.hideColumns(9);
   mv.setFrozenRows(4);
+  cajaFormulasObras_(ob);
 
   // ESTADO DE CUENTA
   const ec = ss.insertSheet('ESTADO DE CUENTA', 2);
