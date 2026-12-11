@@ -181,7 +181,7 @@
         <button type="button" id="oPMio" onclick="pagoCaja('Mi dinero')">Mi dinero</button></div>
     </div>
     <div id="oBoxRec" class="rec hide">
-      <label class="chk"><input type="checkbox" id="oRecOn" checked> Recuperar mi dinero de este ingreso</label>
+      <label class="chk"><input type="checkbox" id="oRecOn"> Recuperar mi dinero de este ingreso</label>
       <div id="oRecRow"><label style="margin-top:8px">Cuánto recupero</label><input id="oRecMonto" inputmode="decimal" autocomplete="off"></div>
     </div>
     <div id="oHint" class="hint"></div>
@@ -427,14 +427,16 @@ async function cargarCaja(mostrar){
   try { const d = await apiGet('caja'); C = d; store.set('caja', JSON.stringify(d)); if(MODO==='obras') pintarCaja(); }
   catch(e){ if(mostrar && !C) toast('No pude leer la caja chica: ' + e.message, true); }
 }
-function cajaSel(){ return C && C.cajas.find(c=>c.nombre===$('oCaja').value); }
+// Si la caja quedó en negativo, esa plata la pusiste vos: se muestra como deuda y la caja en 0.
+function norm(c){ return c ? Object.assign({}, c, { saldo: Math.max(0, c.saldo), deuda: c.deuda + Math.max(0, -c.saldo) }) : c; }
+function cajaSel(){ return C && norm(C.cajas.find(c=>c.nombre===$('oCaja').value)); }
 function pintarCaja(){
   if(!C) { $('oCaja').innerHTML = '<option>Cargando…</option>'; return; }
   const prev = $('oCaja').value || store.get('cajaSel');
   $('oCaja').innerHTML = C.cajas.map(c=>`<option value="${esc(c.nombre)}">${esc(c.nombre)}</option>`).join('') + `<option value="${NUEVA}">+ Nueva caja (cliente)…</option>`;
   if (prev && (C.cajas.some(c=>c.nombre===prev) || prev===NUEVA)) $('oCaja').value = prev;
-  $('oTotDeuda').textContent = fmt(C.cajas.reduce((a,c)=>a+c.deuda,0));
-  $('oTotCaja').textContent = fmt(C.cajas.reduce((a,c)=>a+c.saldo,0));
+  $('oTotDeuda').textContent = fmt(C.cajas.map(norm).reduce((a,c)=>a+c.deuda,0));
+  $('oTotCaja').textContent = fmt(C.cajas.map(norm).reduce((a,c)=>a+c.saldo,0));
   $('oCats').innerHTML = C.categorias.map(c=>`<button type="button" data-c="${esc(c)}" class="${c===OCAT?'on':''}">${esc(c)}</button>`).join('');
   $('oLink').href = C.url || '#';
   cajaCambio();
@@ -483,7 +485,9 @@ function revisarCaja(){
   const c = cajaSel() || {saldo:0, deuda:0, nombre:''}, v = parseMonto($('oMonto').value) || 0;
   let hint='', warn='';
   if (OACC==='gasto') {
-    if (OPAGO==='Caja chica' && v > c.saldo) warn = `La caja tiene ${fmt(c.saldo)}. Si lo pagaste con tu plata, elegí "Mi dinero" y ${c.nombre||'el cliente'} te lo va a deber.`;
+    if (OPAGO==='Caja chica' && v > c.saldo) hint = c.saldo > 0
+      ? `La caja tiene ${fmt(c.saldo)}: se anotan ${fmt(c.saldo)} con caja y ${fmt(v - c.saldo)} con tu dinero, que ${c.nombre||'el cliente'} te queda debiendo.`
+      : `La caja está vacía: se anota como pagado con tu dinero y ${c.nombre||'el cliente'} te lo queda debiendo.`;
     if (OPAGO==='Mi dinero') hint = 'Queda como deuda del cliente con vos. Lo recuperás cuando entre plata a la caja.';
   } else if (OACC==='ingreso') {
     if (c.deuda>0) {
@@ -530,7 +534,15 @@ async function guardarCaja(ev){
   if ($('oWarn').textContent && OACC!=='gasto') return toast($('oWarn').textContent, true);
   const btn=$('oGo'), txt=btn.textContent; btn.disabled=true; btn.textContent='Guardando…';
   try {
-    C = await apiPost('caja', d); store.set('caja', JSON.stringify(C));
+    let partes = [d];
+    if (OACC==='gasto' && d.pago==='Caja chica' && d.monto > c.saldo) {
+      const conCaja = Math.max(0, Math.round(c.saldo*100)/100), resto = Math.round((d.monto - conCaja)*100)/100;
+      partes = [];
+      if (conCaja > 0) partes.push(Object.assign({}, d, { monto: conCaja }));
+      partes.push(Object.assign({}, d, { monto: resto, pago: 'Mi dinero', nota: (d.nota ? d.nota + ' · ' : '') + 'caja sin fondos' }));
+    }
+    for (const p of partes) C = await apiPost('caja', p);
+    store.set('caja', JSON.stringify(C));
     if (nuevaCaja) { store.set('cajaSel', caja); $('oCaja').value = caja; $('oNuevaCajaNom').value=''; $('oNuevaCajaObra').value=''; }
     if (obra) store.set('obraSel', obra);
     $('oNuevaObraNom').value=''; $('oMonto').value=''; $('oConcepto').value=''; $('oNota').value=''; recTocado=false;
